@@ -1,0 +1,8 @@
+{
+  "name": "ci-demo",
+  "version": "1.0.0",
+  "description": "Depot de test pour ci-cd-team",
+  "scripts": {
+    "test": "node --test"
+  }
+}
