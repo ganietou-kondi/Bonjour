@@ -1,0 +1,42 @@
+# Comment tester la CI/CD sur ce dépôt (Bonjour)
+
+Fichier LOCAL uniquement — NE PAS committer/pousser sur GitHub.
+
+## 0. Mode solo (0 review) pour pouvoir se tester seul
+cd /home/ganietou/nouveau_projet
+bash .opencode/skills/ci-cd-team/templates/setup-branch-protection.sh --reviews 0
+
+## 1. Flux normal (1 PR)
+git switch -c feat/mon-test
+echo "test" >> README.md
+git add -A && git commit -m "test: vérif CI"
+git push -u origin feat/mon-test
+gh pr create --base main --title "test: vérif CI" --body "test"
+
+Puis :
+- Onglet Actions -> vérifier CI (CI Gate vert) et Branch Policy (Branch Name Policy vert).
+- Fusionner la PR : gh pr merge --squash
+- Vérifier Release Gate : compteur 1 / 10 dans le résumé du run.
+
+## 2. Blocage d'une mauvaise branche
+git switch -c bad-branch
+git push -u origin bad-branch
+gh pr create --base main --title "test: mauvaise branche" --body "test"
+-> Le check Branch Name Policy doit être en ÉCHEC. (Ne pas fusionner.)
+
+## 3. Blocage du push direct
+echo "x" >> README.md && git add -A && git commit -m "test direct" && git push origin main
+-> Doit être refusé (protected branch hook declined), puis annuler :
+git reset --hard origin/main
+
+## 4. Revenir à 1 review (rigueur d'équipe)
+bash .opencode/skills/ci-cd-team/templates/setup-branch-protection.sh --reviews 1
+
+## PR #1 déjà ouverte (feat/import-ci-demo)
+- En mode 0 review : gh pr merge 1 --squash
+- Sinon : faire approuver par un collaborateur.
+
+## Remarques
+- Le fichier comment_tester est non suivi (untracked) : il ne sera pas poussé sauf git add explicite.
+- Ne pas committer les suppressions ci-cd-team/ ni .opencode/ sans décision.
+" path="/home/ganietou/nouveau_projet/comment_tester
