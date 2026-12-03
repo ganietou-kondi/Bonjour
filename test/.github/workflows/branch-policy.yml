@@ -1,0 +1,28 @@
+# ci-cd-team : impose que les PR vers main viennent d'une branche personnelle feat/<nom> ou dev/<nom>
+name: Branch Policy
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  branch-name:
+    name: Branch Name Policy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check head branch name
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          # Modifiable via Settings > Variables > BRANCH_REGEX
+          REGEX: ${{ vars.BRANCH_REGEX || '^(feat|dev)/[a-z0-9][a-z0-9._-]*$' }}
+        run: |
+          if [[ "$HEAD_REF" =~ $REGEX ]]; then
+            echo "Branche '$HEAD_REF' conforme à $REGEX"
+          else
+            echo "::error::Branche '$HEAD_REF' refusée. Utiliser feat/<nom> ou dev/<nom> (regex: $REGEX)."
+            exit 1
+          fi

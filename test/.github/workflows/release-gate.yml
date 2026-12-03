@@ -1,0 +1,67 @@
+# ci-cd-team : règle des N Pull Requests (N=10 par défaut, variable PR_THRESHOLD)
+# Les PR sont fusionnées normalement dans main (chacune validée par la CI).
+# La LIVRAISON (release + déploiement) n'a lieu que lorsque >= N PR ont été
+# fusionnées dans main depuis la dernière release. Une release remet le compteur à 0.
+name: Release Gate
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: release-gate
+  cancel-in-progress: false
+
+jobs:
+  count:
+    name: Count merged PRs
+    runs-on: ubuntu-latest
+    outputs:
+      count: ${{ steps.c.outputs.count }}
+      threshold: ${{ steps.c.outputs.threshold }}
+      reached: ${{ steps.c.outputs.reached }}
+    steps:
+      - id: c
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          THRESHOLD: ${{ vars.PR_THRESHOLD || '10' }}
+        run: |
+          since=$(gh release list --limit 1 --json publishedAt --jq '.[0].publishedAt // empty')
+          since=${since:-1970-01-01T00:00:00Z}
+          count=$(gh pr list --state merged --base main --limit 1000 \
+                    --json number,mergedAt \
+                  | jq --arg s "$since" '[.[] | select(.mergedAt > $s)] | length')
+          reached=false; [ "$count" -ge "$THRESHOLD" ] && reached=true
+          {
+            echo "count=$count"; echo "threshold=$THRESHOLD"; echo "reached=$reached"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### Compteur de Pull Requests"
+            echo "- PR fusionnées dans main depuis la dernière release (${since}) : **${count} / ${THRESHOLD}**"
+            echo "- Seuil atteint : **${reached}**"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: Release (seuil atteint)
+    needs: count
+    if: needs.count.outputs.reached == 'true'
+    runs-on: ubuntu-latest
+    environment: production   # Settings > Environments : ajouter une approbation manuelle si souhaité
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="release-$(date -u +%Y.%m.%d)-${{ github.run_number }}"
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes
+          echo "Release $tag publiée ; le compteur repart à 0." >> "$GITHUB_STEP_SUMMARY"
+      - name: Deploy
+        run: |
+          echo "Remplacer cette étape par la vraie commande de déploiement (SSH, cloud, registry...)."
